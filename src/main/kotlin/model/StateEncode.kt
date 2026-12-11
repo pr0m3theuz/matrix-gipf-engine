@@ -453,7 +453,7 @@ fun State.encodeState(): D2Array<Int> {
 //    }
 //  }
 
-  return ndArray
+  return ndArray.transpose()
 }
 
 fun State.encodeGlobalState(turnPhase: TurnPhase): D1Array<Float> {
