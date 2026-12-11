@@ -17,7 +17,7 @@ const val MAXIMUM_PIECES = 66
 const val EXPECTED_TOTAL = MAXIMUM_PIECES / 2
 
 fun main() {
-  val rng = Random(seed=-42)
+  val rng = Random(seed=42)
 
   constructZobristHashKeysTable(Random(42))
 
@@ -43,7 +43,7 @@ fun main() {
         useRAVE = false,
         enableFPU = false,
         enablePW = false,
-        iterations = 999,
+        iterations = 4999,
         depth = 1,
       ),
       blackPlayer = Player(
@@ -54,7 +54,7 @@ fun main() {
         useRAVE = false,
         enableFPU = false,
         enablePW = false,
-        iterations = 999,
+        iterations = 4999,
         depth = 1,
       ),
     )

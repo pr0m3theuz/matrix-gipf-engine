@@ -25,7 +25,7 @@ import kotlin.time.measureTimedValue
 private val logger = io.github.oshai.kotlinlogging.KotlinLogging.logger {}
 
 suspend fun main() = coroutineScope {
-  val totalGames = 500
+  val totalGames = 1000
   val cores = Runtime.getRuntime().availableProcessors()
   val dispatcher = Dispatchers.Default.limitedParallelism((cores - 2).coerceAtLeast(1))
   val completed = AtomicInteger(0)
@@ -39,9 +39,9 @@ suspend fun main() = coroutineScope {
       async(dispatcher) {
         val gameSeed = deriveSeed(baseSeed, gameId)
         try {
-            val collectors = playOneGame(gameId, gameSeed)
+            val collectors = playOneGameCNN(gameId, gameSeed)
             val n = completed.incrementAndGet()
-            if (n % 100 == 0) {
+            if (n % 10 == 0) {
                 val secs = (System.currentTimeMillis() - startTime) / 1000.0
                 val rate = n / secs
                 val etaSecs = ((totalGames - n) / rate).toLong()
@@ -62,7 +62,7 @@ suspend fun main() = coroutineScope {
 
   val stateBuffer =
       experiences
-          .filterIsInstance<ExperienceCollector>()
+          .filterIsInstance<ExperienceCollectorCNN>()
           .reduce { acc, buffer -> acc + buffer }
           .toBuffer()
 
@@ -73,7 +73,7 @@ suspend fun main() = coroutineScope {
   //
     stateBuffer.serialize(
           Path(
-            "state_experience_gnn_mcts_${totalGames}_games_${
+            "state_experience_cnn_mcts_${totalGames}_games_${
               now().toString().replace(
                 ":",
                 "-"
@@ -97,7 +97,7 @@ fun playOneGame(gameId: Int, seed: Long): ExperienceCollector? {
           model = Model.MCTS,
           enableFPU = true,
           enablePW = true,
-          iterations = 10000,
+          iterations = 5000,
         ),
       blackPlayer =
         Player(
@@ -105,7 +105,7 @@ fun playOneGame(gameId: Int, seed: Long): ExperienceCollector? {
           model = Model.MCTS,
           enableFPU = true,
           enablePW = true,
-          iterations = 10000,
+          iterations = 5000,
         ),
     )
 
@@ -174,12 +174,26 @@ fun playOneGame(gameId: Int, seed: Long): ExperienceCollector? {
 }
 
 
-fun playOneGameCNN(gameId: Int): ExperienceCollectorCNN? {
-  val rng = Random(1)
+fun playOneGameCNN(gameId: Int, seed: Long): ExperienceCollectorCNN? {
+  val rng = Random(seed)
   var gameState: State =
     initializeState(
-      playerOneModel = Model.MCTS,
-      playerTwoModel = Model.MCTS,
+      whitePlayer =
+        Player(
+          name = PlayerName.WHITE,
+          model = Model.MCTS,
+          enableFPU = true,
+          enablePW = true,
+          iterations = 5000,
+        ),
+      blackPlayer =
+        Player(
+          name = PlayerName.BLACK,
+          model = Model.MCTS,
+          enableFPU = true,
+          enablePW = true,
+          iterations = 5000,
+        ),
     )
   var turn = 0
   var playerWhoMadeTheLastMove: Player? = null
