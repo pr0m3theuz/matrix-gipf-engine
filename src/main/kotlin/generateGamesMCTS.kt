@@ -14,19 +14,24 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.example.engine.ExperienceCollector
 import org.example.engine.ExperienceCollectorCNN
 import org.example.engine.determineWinner
 import org.example.engine.evaluateCapturedPieces
 import org.example.engine.playerTurn
 import org.example.model.*
+import java.io.File
+import kotlin.time.Duration.Companion.minutes
 
 private val logger = io.github.oshai.kotlinlogging.KotlinLogging.logger {}
+
+private const val MAX_TURNS_THRESHOLD = 499
 
 suspend fun main() = coroutineScope {
   val totalGames = 1000
   val cores = Runtime.getRuntime().availableProcessors()
-  val dispatcher = Dispatchers.Default.limitedParallelism((cores - 2).coerceAtLeast(1))
+  val dispatcher = Dispatchers.Default.limitedParallelism((14 - 2).coerceAtLeast(1))
   val completed = AtomicInteger(0)
   val failed = AtomicInteger(0)
   val startTime = System.currentTimeMillis()
@@ -96,6 +101,9 @@ suspend fun main() = coroutineScope {
 
 fun playOneGame(gameId: Int, seed: Long): ExperienceCollector? {
   val rng = Random(seed)
+
+  val timeOfFirstMove = System.currentTimeMillis()
+
   var gameState: State =
       initializeState(
           whitePlayer =
@@ -119,7 +127,8 @@ fun playOneGame(gameId: Int, seed: Long): ExperienceCollector? {
   var turn = 0
   var playerWhoMadeTheLastMove: Player? = null
 
-  while (!evaluateCapturedPieces(gameState)) {
+  try {
+    while (!evaluateCapturedPieces(gameState) && !Thread.interrupted()) {
     turn++
     gameState.turnMoves[turn] = mutableListOf()
 
@@ -130,20 +139,35 @@ fun playOneGame(gameId: Int, seed: Long): ExperienceCollector? {
     }
 
     gameState.assertPieceCount(EXPECTED_TOTAL, MAXIMUM_PIECES)
-    if (gameState.turnMoves.size > 2) {
-      val stalled =
-          gameState.turnMoves.keys.toList().takeLast(1).all {
-            gameState.turnMoves[it].isNullOrEmpty()
+
+      if (gameState.turnMoves.size > 2) {
+        gameState.turnMoves.keys
+          .toList()
+          .takeLast(1)
+          .any { turns ->
+            gameState.turnMoves[turns].isNullOrEmpty()
           }
-      if (stalled) break
-    }
+          .let { if (it) break }
+      }
 
-    playerWhoMadeTheLastMove = gameState.currentPlayer
-    gameState = gameState.rotatePlayers()
+      check(value = turn <= MAX_TURNS_THRESHOLD) {
+        "Safety guard triggered: Exceeded maximum turn threshold of $MAX_TURNS_THRESHOLD. Turns: $turn"
+      }
 
-    check(gameState.currentPlayer.name != gameState.nextPlayer.name) {
-      "Turn rotation failure in game $gameId"
+      check(System.currentTimeMillis() < timeOfFirstMove.plus(15.minutes.inWholeMilliseconds)) {
+        "Safety guard triggered: Exceeded maximum time threshold of 15 minutes exceeded."
+      }
+
+      playerWhoMadeTheLastMove = gameState.currentPlayer
+      gameState = gameState.rotatePlayers()
+
+      check(gameState.currentPlayer.name != gameState.nextPlayer.name) {
+        "Turn rotation failure in game $gameId"
+      }
     }
+  } catch (e: Throwable) {
+    dumpCrashState(gameId, seed, turn, gameState, e)
+    throw e
   }
 
   val winner =
@@ -182,6 +206,9 @@ fun playOneGame(gameId: Int, seed: Long): ExperienceCollector? {
 
 fun playOneGameCNN(gameId: Int, seed: Long): ExperienceCollectorCNN? {
   val rng = Random(seed)
+
+  val timeOfFirstMove = System.currentTimeMillis()
+
   var gameState: State =
       initializeState(
           whitePlayer =
@@ -204,7 +231,8 @@ fun playOneGameCNN(gameId: Int, seed: Long): ExperienceCollectorCNN? {
   var turn = 0
   var playerWhoMadeTheLastMove: Player? = null
 
-  while (!evaluateCapturedPieces(gameState)) {
+  try {
+    while (!evaluateCapturedPieces(gameState) && !Thread.interrupted()) {
     turn++
     gameState.turnMoves[turn] = mutableListOf()
 
@@ -215,12 +243,23 @@ fun playOneGameCNN(gameId: Int, seed: Long): ExperienceCollectorCNN? {
     }
 
     gameState.assertPieceCount(EXPECTED_TOTAL, MAXIMUM_PIECES)
+
     if (gameState.turnMoves.size > 2) {
-      val stalled =
-          gameState.turnMoves.keys.toList().takeLast(1).all {
-            gameState.turnMoves[it].isNullOrEmpty()
-          }
-      if (stalled) break
+      gameState.turnMoves.keys
+        .toList()
+        .takeLast(1)
+        .any { turns ->
+          gameState.turnMoves[turns].isNullOrEmpty()
+        }
+        .let { if (it) break }
+    }
+
+    check(value = turn <= MAX_TURNS_THRESHOLD) {
+      "Safety guard triggered: Exceeded maximum turn threshold of $MAX_TURNS_THRESHOLD. Turns: $turn"
+    }
+
+    check(System.currentTimeMillis() < timeOfFirstMove.plus(15.minutes.inWholeMilliseconds)) {
+      "Safety guard triggered: Exceeded maximum time threshold of 15 minutes exceeded."
     }
 
     playerWhoMadeTheLastMove = gameState.currentPlayer
@@ -230,6 +269,10 @@ fun playOneGameCNN(gameId: Int, seed: Long): ExperienceCollectorCNN? {
       "Turn rotation failure in game $gameId"
     }
   }
+} catch (e: Throwable) {
+  dumpCrashState(gameId, seed, turn, gameState, e)
+  throw e
+}
 
   val winner =
       determineWinner(
@@ -263,4 +306,18 @@ fun playOneGameCNN(gameId: Int, seed: Long): ExperienceCollectorCNN? {
   //      gameState.currentPlayer.collectorCNN,
   //      gameState.nextPlayer.collectorCNN,
   //  )
+}
+
+private const val FAILURES_DIR = "output/failures"
+private const val FAILURES_LOG = "output/failures.jsonl"
+
+private fun dumpCrashState(gameId: Int, seed: Long, turn: Int, gameState: State, e: Throwable) {
+  val file = File(FAILURES_DIR, "game_${gameId}_seed_${seed}_state.json")
+  try {
+    file.writeText(Json.encodeToString(gameState))
+  } catch (serializationFailure: Exception) {
+    // If the state itself can't serialize (e.g. mid-mutation), at least note that.
+    file.writeText("Could not serialize gameState: ${serializationFailure.message}")
+  }
+  logger.error { "Crash at turn $turn in game $gameId — state dumped to $file" }
 }
