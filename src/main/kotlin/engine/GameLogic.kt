@@ -284,6 +284,7 @@ suspend fun playerMove(state: State, turnPhase: TurnPhase, turn: Int, rng: Rando
             turnDuration = state.turnDuration,
             turnSearchInfo = state.turnSearchInfo,
             collector = state.collector,
+            collectorCNN = state.collectorCNN,
         )
 
     newState.assertPieceCount(bitboard = bitboard)
