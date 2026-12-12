@@ -29,9 +29,9 @@ private val logger = io.github.oshai.kotlinlogging.KotlinLogging.logger {}
 private const val MAX_TURNS_THRESHOLD = 499
 
 suspend fun main() = coroutineScope {
-  val totalGames = 1010
+  val totalGames = 510
   val cores = Runtime.getRuntime().availableProcessors()
-  val dispatcher = Dispatchers.Default.limitedParallelism((14 - 2).coerceAtLeast(1))
+  val dispatcher = Dispatchers.Default.limitedParallelism((cores - 2).coerceAtLeast(1))
   val completed = AtomicInteger(0)
   val failed = AtomicInteger(0)
   val startTime = System.currentTimeMillis()
@@ -49,7 +49,7 @@ suspend fun main() = coroutineScope {
           async(dispatcher) {
             val gameSeed = deriveSeed(baseSeed, gameId)
             try {
-              val collectors = playOneGameCNN(gameId, gameSeed)
+              val collectors = playOneGame(gameId, gameSeed)
               val n = completed.incrementAndGet()
               if (n % 10 == 0) {
                 val secs = (System.currentTimeMillis() - startTime) / 1000.0
@@ -72,7 +72,7 @@ suspend fun main() = coroutineScope {
 
   val stateBuffer =
       experiences
-          .filterIsInstance<ExperienceCollectorCNN>()
+          .filterIsInstance<ExperienceCollector>()
           .reduce { acc, buffer -> acc + buffer }
           .toBuffer()
 
@@ -85,7 +85,7 @@ suspend fun main() = coroutineScope {
   //
   stateBuffer.serialize(
       Path(
-          "state_experience_cnn_mcts_${totalGames}_games_${
+          "state_experience_gnn_mcts_${totalGames}_games_${
               now().toString().replace(
                 ":",
                 "-",

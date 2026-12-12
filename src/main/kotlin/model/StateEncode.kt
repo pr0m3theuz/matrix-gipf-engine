@@ -16,6 +16,8 @@ import kotlin.math.min
 
 //
 
+const val nodeCount = 40
+
 // for graph neural network
 fun State.encodeState(): D2Array<Int> {
   // todo how does white pieces and black pieces compare to containing all the other boards as
@@ -35,7 +37,7 @@ fun State.encodeState(): D2Array<Int> {
 
   // features (95?) — TODO confirm total number of features
   val features = CURRENT_PLAYER_COLOR
-  val nodeCount = 41
+
   // TODO add global node
   // column masks == adjacency matrix
   val ndArray = mk.zeros<Int>(features, nodeCount)
