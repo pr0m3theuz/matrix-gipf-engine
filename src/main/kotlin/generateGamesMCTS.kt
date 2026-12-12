@@ -29,7 +29,7 @@ private val logger = io.github.oshai.kotlinlogging.KotlinLogging.logger {}
 private const val MAX_TURNS_THRESHOLD = 499
 
 suspend fun main() = coroutineScope {
-  val totalGames = 510
+  val totalGames = 110
   val cores = Runtime.getRuntime().availableProcessors()
   val dispatcher = Dispatchers.Default.limitedParallelism((cores - 2).coerceAtLeast(1))
   val completed = AtomicInteger(0)

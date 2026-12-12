@@ -25,4 +25,16 @@ CMD="$JAVA_BIN $JVM_OPTS -cp $JAR_PATH $MAIN_CLASS"
 echo "Starting Run 1..."
 $CMD
 
+echo "Starting Run 2..."
+$CMD
+
+echo "Starting Run 3..."
+$CMD
+
+echo "Starting Run 4..."
+$CMD
+
+echo "Starting Run 5..."
+$CMD
+
 echo "All experiments completed successfully!"
