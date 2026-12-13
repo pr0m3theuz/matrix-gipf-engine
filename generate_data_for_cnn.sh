@@ -34,7 +34,4 @@ $CMD
 echo "Starting Run 4..."
 $CMD
 
-echo "Starting Run 5..."
-$CMD
-
 echo "All experiments completed successfully!"
