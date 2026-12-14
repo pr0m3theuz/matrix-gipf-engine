@@ -1,19 +1,14 @@
 package utils
 
 import org.example.engine.toD4Array
-import org.example.engine.toPaddedD2Array
-import org.example.engine.toPaddedD4Array
 import org.jetbrains.kotlinx.multik.api.d2arrayIndices
-import org.jetbrains.kotlinx.multik.api.io.writeNPZ
 import org.jetbrains.kotlinx.multik.api.mk
 import org.jetbrains.kotlinx.multik.ndarray.data.D2Array
 import org.jetbrains.kotlinx.multik.ndarray.data.get
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import kotlin.io.path.Path
 import kotlin.test.assertEquals
-import kotlin.time.Clock.System.now
 
 class D4ArrayConversionTest {
 

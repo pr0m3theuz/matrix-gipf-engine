@@ -21,6 +21,10 @@ import org.example.engine.determineWinner
 import org.example.engine.evaluateCapturedPieces
 import org.example.engine.playerTurn
 import org.example.model.*
+import org.jetbrains.kotlinx.multik.ndarray.data.NDArray
+import org.jetbrains.kotlinx.multik.ndarray.data.get
+import org.jetbrains.kotlinx.multik.ndarray.operations.forEach
+import org.jetbrains.kotlinx.multik.ndarray.operations.sum
 import java.io.File
 import kotlin.time.Duration.Companion.minutes
 
@@ -70,11 +74,13 @@ suspend fun main() = coroutineScope {
 
   val experiences = jobs.awaitAll()
 
-  val stateBuffer =
-      experiences
-          .filterIsInstance<ExperienceCollector>()
-          .reduce { acc, buffer -> acc + buffer }
-          .toBuffer()
+  val allExperiences = experiences
+    .filterIsInstance<ExperienceCollector>()
+    .reduce { acc, buffer -> acc + buffer }
+
+  val stateBuffer = allExperiences.toBuffer()
+
+//  allExperiences.save(agent = "MCTS", games = totalGames.toString())
 
   //  val agentOneExperiences = experiences.filterIsInstance<List<ExperienceCollector>>().map {
   // it[1] }
